@@ -84,10 +84,9 @@ function saveAll(){ss('paddyCoins',coins);ss('paddyChar',equipped);ss('paddyMaxS
  var o=[];for(var i=1;i<11;i++)if(owned[i])o.push(i);ss('paddyOwned',JSON.stringify(o))}
 
 /* ---------- player + leaderboard ---------- */
-// Optional online features. Leave empty to use a name + a leaderboard stored on this device only.
+// Add your Supabase project URL and anon key to enable a shared online leaderboard.
 //  GOOGLE_CLIENT_ID: OAuth Web client ID from Google Cloud Console (enables "Sign in with Google")
-//  API_URL: your score endpoint. GET ?action=top returns [{id,name,score}], POST {id,name,score,idToken} saves a score.
-var CONFIG={GOOGLE_CLIENT_ID:'',API_URL:''};
+var CONFIG={GOOGLE_CLIENT_ID:'',SUPABASE_URL:'',SUPABASE_ANON_KEY:''};
 var player=null,board=[],remote=null,lastRank=0,gLoaded=false,gReady=false,dlgOpen=false;
 try{player=JSON.parse(ls('paddyPlayer','null'))}catch(e){}
 if(!player||typeof player.name!=='string'||!player.name||!player.id)player=null;
@@ -96,11 +95,16 @@ if(!Array.isArray(board))board=[];
 var dlg=document.getElementById('lb');
 function el(id){return document.getElementById(id)}
 function cleanName(s){return String(s==null?'':s).replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,14)}
-function myBest(){var b=0;if(player)board.forEach(function(e){if(e.id===player.id&&e.score>b)b=e.score});return b}
+function newPlayerId(){try{return 'n:'+crypto.randomUUID()}catch(e){return 'n:'+Date.now().toString(36)+Math.random().toString(36).slice(2)}}
+if(player&&!player.google&&player.id.indexOf('n:')===0&&player.id.length<38){
+ var oldId=player.id;player.id=newPlayerId();board.forEach(function(e){if(e.id===oldId)e.id=player.id});
+ ss('paddyPlayer',JSON.stringify(player));ss('paddyBoard',JSON.stringify(board))
+}
+function myBest(){var b=0;if(player){board.concat(remote||[]).forEach(function(e){if(e.id===player.id&&e.score>b)b=e.score})}return b}
 best=myBest();
 function savePlayer(){ss('paddyPlayer',JSON.stringify({id:player.id,name:player.name,google:!!player.google}))}
 function setName(raw){var n=cleanName(raw);if(n.length<2)return false;
- player={id:'n:'+n.toLowerCase(),name:n,google:false};savePlayer();best=myBest();return true}
+ player={id:player&&!player.google?player.id:newPlayerId(),name:n,google:false};savePlayer();best=myBest();return true}
 function recordScore(s){
  if(!player||s<=0){lastRank=0;return}
  var e=null;board.forEach(function(x){if(x.id===player.id)e=x});
@@ -111,15 +115,21 @@ function recordScore(s){
  ss('paddyBoard',JSON.stringify(board));best=myBest();
  lastRank=0;board.forEach(function(x,i){if(x.id===player.id)lastRank=i+1});
  renderLB();
- if(improved&&CONFIG.API_URL&&typeof fetch==='function'){
-  try{fetch(CONFIG.API_URL,{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({id:player.id,name:player.name,score:s,idToken:player.token||null})}).then(function(){fetchRemote()}).catch(function(){})}catch(e){}}
+ if(improved&&CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY&&typeof fetch==='function'){
+  try{fetch(CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/scores?on_conflict=player_id',{method:'POST',
+   headers:{'Content-Type':'application/json','apikey':CONFIG.SUPABASE_ANON_KEY,
+    'Authorization':'Bearer '+CONFIG.SUPABASE_ANON_KEY,'Prefer':'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({player_id:player.id,name:player.name,score:s})}).then(function(r){
+    if(!r.ok)throw new Error('Score upload failed: '+r.status);fetchRemote()
+   }).catch(function(){remote=null;renderLB()})}catch(e){remote=null;renderLB()}}
 }
 function fetchRemote(){
- if(!CONFIG.API_URL||typeof fetch!=='function')return;
- try{fetch(CONFIG.API_URL+(CONFIG.API_URL.indexOf('?')<0?'?':'&')+'action=top').then(function(r){return r.json()}).then(function(d){
-  if(Array.isArray(d)){remote=d.slice(0,50).map(function(e){return{id:String(e.id||''),name:cleanName(e.name),score:Math.max(0,Math.floor(+e.score||0))}});renderLB()}
- }).catch(function(){remote=null})}catch(e){}}
+ if(!CONFIG.SUPABASE_URL||!CONFIG.SUPABASE_ANON_KEY||typeof fetch!=='function')return;
+ var url=CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/scores?select=player_id,name,score&order=score.desc&limit=50';
+ try{fetch(url,{headers:{'apikey':CONFIG.SUPABASE_ANON_KEY,'Authorization':'Bearer '+CONFIG.SUPABASE_ANON_KEY}})
+  .then(function(r){if(!r.ok)throw new Error('Leaderboard request failed: '+r.status);return r.json()})
+  .then(function(d){if(Array.isArray(d)){remote=d.map(function(e){return{id:String(e.player_id||''),name:cleanName(e.name),score:Math.max(0,Math.floor(+e.score||0))}});
+   best=myBest();renderLB()}}).catch(function(){remote=null;renderLB()})}catch(e){remote=null;renderLB()}}
 function onGoogle(resp){
  try{var p=JSON.parse(decodeURIComponent(escape(atob(resp.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
   var n=cleanName(p.given_name||p.name)||'Player';
@@ -140,7 +150,8 @@ function renderLB(){
  data.forEach(function(e,i){var li=document.createElement('li');if(player&&e.id===player.id)li.className='me';
   var a=document.createElement('span');a.textContent=(i+1)+'. '+e.name;
   var b=document.createElement('b');b.textContent=String(e.score);li.appendChild(a);li.appendChild(b);list.appendChild(li)});
- el('lbsrc').textContent=remote?'Global top scores':('Top scores on this device'+(CONFIG.API_URL?' (online board unreachable)':''));
+ el('lbsrc').textContent=remote?'Global top scores':(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY?
+  'Online leaderboard unavailable; showing this device':'Online leaderboard not configured; showing this device');
  el('who').textContent=player?('Playing as '+player.name+(player.google?' (Google)':'')+' - your best: '+best):'Enter a name or sign in to start playing.';
  var gp=!!(player&&player.google);
  el('nmf').hidden=gp;el('gout').hidden=!gp;el('gwrap').hidden=!CONFIG.GOOGLE_CLIENT_ID||gp;el('lbx').hidden=!player;
@@ -157,7 +168,7 @@ el('nmf').addEventListener('submit',function(e){e.preventDefault();
 // leaderboard is always visible in the side panel; ask who is playing on first open
 renderLB();fetchRemote();
 if(!player)openLB();
-if(CONFIG.API_URL&&typeof setInterval==='function')setInterval(fetchRemote,30000);
+if(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY&&typeof setInterval==='function')setInterval(fetchRemote,30000);
 
 /* ---------- constants ---------- */
 var GRAV=0.42,FLAP=-7.2,GAP=150,SPACING=190,speed=2.3;
