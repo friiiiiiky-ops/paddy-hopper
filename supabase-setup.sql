@@ -12,14 +12,21 @@ create policy "Anyone can read scores"
   on public.scores for select to anon, authenticated using (true);
 
 drop policy if exists "Anyone can submit scores" on public.scores;
-create policy "Anyone can submit scores"
-  on public.scores for insert to anon, authenticated with check (true);
-
 drop policy if exists "Players can update scores" on public.scores;
-create policy "Players can update scores"
-  on public.scores for update to anon, authenticated using (true) with check (true);
+drop policy if exists "Players can update their own scores" on public.scores;
+drop policy if exists "Authenticated players can submit scores" on public.scores;
+create policy "Authenticated players can submit scores"
+  on public.scores for insert to authenticated
+  with check (player_id = 'u:' || auth.uid()::text);
 
-grant select, insert, update on public.scores to anon, authenticated;
+create policy "Players can update their own scores"
+  on public.scores for update to authenticated
+  using (player_id = 'u:' || auth.uid()::text)
+  with check (player_id = 'u:' || auth.uid()::text);
+
+grant select on public.scores to anon, authenticated;
+revoke insert, update on public.scores from anon;
+grant insert, update on public.scores to authenticated;
 
 create or replace function public.keep_high_score()
 returns trigger
