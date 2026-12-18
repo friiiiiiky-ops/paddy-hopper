@@ -13,15 +13,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Baloo 2",system
  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
  display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box}
 h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
-#layout{display:grid;grid-template-columns:minmax(0,380px) minmax(250px,300px);align-items:stretch;justify-content:center;gap:18px;width:min(100%,760px);flex:1;min-height:0}
-#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));min-height:0;position:relative}
-canvas{display:block;box-sizing:border-box;width:100%;height:auto;aspect-ratio:360/560;margin:0 auto;border-radius:14px;border:3px solid var(--ink);background:#9fd8f0;touch-action:manipulation;cursor:pointer;outline:none}
+#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));flex:0 1 auto;min-height:0;position:relative}
+canvas{display:block;width:100%;height:auto;aspect-ratio:360/560;margin:0 auto;border-radius:14px;border:3px solid var(--ink);background:#9fd8f0;touch-action:manipulation;cursor:pointer;outline:none}
 canvas:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 p{margin:0;font-size:.9rem;text-align:center}
+/* Leaderboard / profile dialog (sits over the canvas) */
 [hidden]{display:none!important}
 #wm{margin-top:auto;align-self:flex-start;font-size:.75rem;letter-spacing:.03em;opacity:.55;user-select:none}
-#lb{min-width:250px;min-height:0}
-.card{background:#fffbe8;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;width:100%;height:100%;box-sizing:border-box;min-height:0}
+#game{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:14px;width:100%;max-width:640px}
+#side{flex:0 0 220px;width:220px}
+@media (max-width:640px){#side{flex:1 1 100%;width:100%;max-width:380px}}
+.dlg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(20,30,15,.55);border-radius:14px;box-sizing:border-box}
+.card{background:#fffbe8;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;min-height:0}
 .top{display:flex;justify-content:space-between;align-items:center}
 .card h2{margin:0;font-size:1.3rem}
 .sub{font-size:.8rem;color:#5a5a3a}
@@ -34,48 +37,33 @@ p{margin:0;font-size:.9rem;text-align:center}
 .card input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:2px solid var(--ink);border-radius:8px}
 .card button{font:inherit;font-weight:800;padding:6px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
 .err{color:#c0391b;font-size:.8rem;min-height:1em}
-.profile-overlay{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,30,15,.6);box-sizing:border-box}
-#profile-card{width:min(100%,380px);height:auto;max-height:100%;overflow:auto}
-@media(max-width:720px){
- #layout{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:8px}
- #wrap{width:min(100%,calc((100vh - 90px)*.643))}
- #lb{min-width:0}
- #lb .card{padding:6px;gap:5px}
- #lb .top h2{font-size:clamp(.8rem,3vw,1.1rem)}
- #lb .sub{font-size:clamp(.62rem,2.4vw,.78rem)}
- #lbl li{padding:4px 3px;gap:3px;font-size:clamp(.62rem,2.5vw,.78rem)}
- #lbl li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #lb button{padding:4px 6px;font-size:.72rem}
-}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
 </head>
 <body>
 <h1>buwung tebang</h1>
-<main id="layout">
- <div id="wrap"><canvas id="c" width="360" height="560" tabindex="0" aria-label="buwung tebang game. Press space or tap to flap."></canvas></div>
- <aside id="lb" aria-label="Leaderboard">
+<div id="game">
+<div id="wrap"><canvas id="c" width="360" height="560" tabindex="0" aria-label="buwung tebang game. Press space or tap to flap."></canvas>
+<div id="lb" class="dlg" hidden role="dialog" aria-label="Who is playing?">
  <div class="card">
-  <div class="top"><h2>Leaderboard</h2></div>
-  <div id="lbsrc" class="sub"></div>
-  <ul id="lbl"></ul>
-  <div id="who" class="sub"></div>
-  <button id="profilebtn" type="button">Set your name</button>
- </div>
-</aside>
-</main>
-<div id="profile" class="profile-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="profile-title">
- <div id="profile-card" class="card">
-  <div class="top"><h2 id="profile-title">Welcome</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
-  <div id="profile-prompt" class="sub"></div>
+  <div class="top"><h2>Who is playing?</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
+  <div class="sub">Enter a name or sign in so your high score is recorded.</div>
   <form id="nmf"><label for="nm">Your name</label>
    <div class="row"><input id="nm" maxlength="14" autocomplete="nickname" placeholder="2 to 14 characters"><button type="submit">Save</button></div>
    <div id="err" class="err"></div></form>
   <div id="gwrap"><div id="gbtn"></div></div>
   <button id="gout" type="button" hidden>Sign out</button>
  </div>
+</div></div>
+<aside id="side" class="card" aria-label="Leaderboard">
+ <h2>Leaderboard</h2>
+ <div id="lbsrc" class="sub"></div>
+ <ul id="lbl"></ul>
+ <div id="who" class="sub"></div>
+ <button id="chg" type="button">Change player</button>
+</aside>
 </div>
-<p>Tap, click or press space to flap. Earn 1 coin per level, then visit the shop.</p>
+<p>Tap, click or press space to flap. Earn 1 coin per level (+10 bonus every 25 levels), then visit the shop.</p>
 <div id="wm">courtesy of friiiiiik</div>
 <script>
 (function(){
@@ -104,7 +92,7 @@ try{player=JSON.parse(ls('paddyPlayer','null'))}catch(e){}
 if(!player||typeof player.name!=='string'||!player.name||!player.id)player=null;
 try{board=JSON.parse(ls('paddyBoard','[]'))}catch(e){}
 if(!Array.isArray(board))board=[];
-var profile=document.getElementById('profile');
+var dlg=document.getElementById('lb');
 function el(id){return document.getElementById(id)}
 function cleanName(s){return String(s==null?'':s).replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,14)}
 function myBest(){var b=0;if(player)board.forEach(function(e){if(e.id===player.id&&e.score>b)b=e.score});return b}
@@ -121,6 +109,7 @@ function recordScore(s){
  board.sort(function(a,b){return b.score-a.score});board=board.slice(0,50);
  ss('paddyBoard',JSON.stringify(board));best=myBest();
  lastRank=0;board.forEach(function(x,i){if(x.id===player.id)lastRank=i+1});
+ renderLB();
  if(improved&&CONFIG.API_URL&&typeof fetch==='function'){
   try{fetch(CONFIG.API_URL,{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({id:player.id,name:player.name,score:s,idToken:player.token||null})}).then(function(){fetchRemote()}).catch(function(){})}catch(e){}}
@@ -141,7 +130,7 @@ function loadGoogle(){
   var b=el('gbtn');if(b&&!b.firstChild)google.accounts.id.renderButton(b,{theme:'outline',size:'medium',text:'signin_with'});
   if(player&&player.google&&!player.token)google.accounts.id.prompt()}catch(e){}};
  document.head.appendChild(s)}
-function signOut(){player=null;ss('paddyPlayer','null');best=0;el('nm').value='';
+function signOut(){player=null;ss('paddyPlayer','null');best=0;
  if(gReady){try{google.accounts.id.disableAutoSelect()}catch(e){}}renderLB()}
 function renderLB(){
  var list=el('lbl');while(list.firstChild)list.removeChild(list.firstChild);
@@ -153,27 +142,26 @@ function renderLB(){
  el('lbsrc').textContent=remote?'Global top scores':('Top scores on this device'+(CONFIG.API_URL?' (online board unreachable)':''));
  el('who').textContent=player?('Playing as '+player.name+(player.google?' (Google)':'')+' - your best: '+best):'Enter a name or sign in to start playing.';
  var gp=!!(player&&player.google);
- el('nmf').hidden=gp;el('gout').hidden=!gp;el('gwrap').hidden=!CONFIG.GOOGLE_CLIENT_ID||gp;
- el('profilebtn').textContent=player?'Change profile':'Set your name';
- el('profile-title').textContent=player?'Your profile':'Welcome to buwung tebang';
- el('profile-prompt').textContent=player?(CONFIG.GOOGLE_CLIENT_ID?'Change your name or sign in with Google.':'Change your name.'):
-  (CONFIG.GOOGLE_CLIENT_ID?'Enter your name or sign in to start playing.':'Enter your name to start playing.');
- el('lbx').hidden=!player;
+ el('nmf').hidden=gp;el('gout').hidden=!gp;el('gwrap').hidden=!CONFIG.GOOGLE_CLIENT_ID||gp;el('lbx').hidden=!player;
 }
-function openLB(){dlgOpen=true;profile.hidden=false;el('nm').value=player&&!player.google?player.name:'';el('err').textContent='';
+function openLB(){dlgOpen=true;dlg.hidden=false;el('nm').value=player&&!player.google?player.name:'';el('err').textContent='';
  renderLB();fetchRemote();loadGoogle();
  if(!player)setTimeout(function(){try{el('nm').focus()}catch(e){}},0)}
-function closeLB(){if(!player)return;dlgOpen=false;profile.hidden=true;cv.focus()}
+function closeLB(){if(!player)return;dlgOpen=false;dlg.hidden=true;cv.focus()}
 el('lbx').addEventListener('click',closeLB);
-el('profilebtn').addEventListener('click',openLB);
+el('chg').addEventListener('click',openLB);
 el('gout').addEventListener('click',signOut);
 el('nmf').addEventListener('submit',function(e){e.preventDefault();
  if(setName(el('nm').value)){el('err').textContent='';renderLB();closeLB()}else el('err').textContent='Please use 2 to 14 characters.'});
+// leaderboard is always visible in the side panel; ask who is playing on first open
+renderLB();fetchRemote();
+if(!player)openLB();
+if(CONFIG.API_URL&&typeof setInterval==='function')setInterval(fetchRemote,30000);
 
 /* ---------- constants ---------- */
 var GRAV=0.42,FLAP=-7.2,GAP=150,SPACING=190,speed=2.3;
 var STAGE_NAMES=['Ricefield','Rocky Mountains','Tropical Forest','Lava Fields'];
-var LEVELS_PER_STAGE=25,LEVELS_PER_COIN=1;
+var LEVELS_PER_STAGE=25,LEVELS_PER_COIN=1,BONUS_EVERY=25,BONUS_COINS=10;
 var CHARS=[
  {n:'Paddy',d:'The original hopper'},
  {n:'White Chicken',d:'Fluffy, brave and a bit silly'},
@@ -187,7 +175,9 @@ var CHARS=[
  {n:'Black Wyvern',d:'Shadow of the mountains'},
  {n:'Red Chinese Dragon',d:'The legendary lucky dragon'}
 ];
-function price(i){return 100*Math.pow(2,i-1)}
+function price(i){return 50*Math.pow(2,i-1)}
+// scroll speed multiplier per character (index matches CHARS)
+var CHAR_SPEED=[1,1.1,1.15,1.2,1.25,1.3,1.35,1.4,1.5,1.75,2];
 
 /* ---------- state ---------- */
 var state='ready',bird,rocks,score=0,frame=0,scroll=0,tick=0,shake=0;
@@ -195,14 +185,14 @@ var stage=1,startStage=1,banner=0,flash=0,runCoins=0,pops=[];
 var shopIdx=0,shopMsg='',shopMsgOk=true,shopMsgT=0;
 
 function stageFor(s){return Math.min(4,startStage+Math.floor(s/LEVELS_PER_STAGE))}
-function stageSpeed(st){return 2.3+(st-1)*.12}
+function stageSpeed(st){return (2.3+(st-1)*.12)*CHAR_SPEED[equipped]}
 function setStart(n){startStage=n;stage=n;speed=stageSpeed(n)}
 function reset(){bird={x:90,y:250,vy:0,r:15,rot:0};rocks=[];score=0;frame=0;runCoins=0;pops=[];banner=0;flash=0;
  stage=startStage;speed=stageSpeed(stage);
  for(var i=0;i<3;i++)addRock(W+80+i*SPACING)}
 function addRock(x){var top=70+Math.random()*(GROUND-GAP-140);rocks.push({x:x,top:top,w:56,passed:false,seed:Math.random()*100})}
 function flap(){
- if(state==='ready'){if(!player){openLB();return}state='play';banner=100}
+ if(state==='ready'){if(!player){openLB();return}speed=stageSpeed(stage);state='play';banner=100}
  if(state==='play'){bird.vy=FLAP}
  else if(state==='over'&&frame>25){reset();state='ready'}
 }
@@ -211,7 +201,9 @@ function die(){state='over';frame=0;shake=8;banner=0;
  if(stage>maxStage)maxStage=stage;
  saveAll()}
 function onScore(){
- if(score%LEVELS_PER_COIN===0){coins++;runCoins++;pops.push({t:0});ss('paddyCoins',coins)}
+ if(score%LEVELS_PER_COIN===0){coins++;runCoins++;pops.push({t:0,txt:'+1 coin',dx:44,y:135})}
+ if(score%BONUS_EVERY===0){coins+=BONUS_COINS;runCoins+=BONUS_COINS;pops.push({t:0,txt:'Bonus +'+BONUS_COINS+' coins!',dx:92,y:172})}
+ ss('paddyCoins',coins);
  var ns=stageFor(score);
  if(ns!==stage){stage=ns;speed=stageSpeed(stage);banner=120;flash=24;
   if(stage>maxStage){maxStage=stage;ss('paddyMaxStage',maxStage)}}
@@ -258,13 +250,13 @@ window.addEventListener('keydown',function(e){
 function update(){
  tick++;
  if(banner>0)banner--;if(flash>0)flash--;
- for(var q=pops.length-1;q>=0;q--){pops[q].t++;if(pops[q].t>50)pops.splice(q,1)}
+ for(var q=pops.length-1;q>=0;q--){pops[q].t++;if(pops[q].t>70)pops.splice(q,1)}
  if(shopMsgT>0)shopMsgT--;
  if(state==='shop'){scroll++;return}
  frame++;
  if(state==='ready'){scroll++;bird.y=250+Math.sin(frame/12)*8;bird.rot=0;return}
  if(state==='over'){ if(bird.y<GROUND-bird.r){bird.vy+=GRAV;bird.y+=bird.vy;bird.rot=Math.min(1.4,bird.rot+.08)} if(shake>0)shake--; return}
- scroll++;
+ scroll+=speed/2.3;
  bird.vy+=GRAV;bird.y+=bird.vy;bird.rot=Math.max(-.5,Math.min(1.2,bird.vy/9));
  for(var i=0;i<rocks.length;i++){var r=rocks[i];r.x-=speed;
   if(!r.passed&&r.x+r.w<bird.x-bird.r){r.passed=true;score++;onScore()}
@@ -624,8 +616,9 @@ function drawShop(){
  drawChar(i,200,215+Math.sin(tick/12)*4,0,1.8,Math.floor(tick/14)%2===0,0);
  btn(26,190,40,50,'<',true,26);btn(294,190,40,50,'>',true,26);
  txt(CHARS[i].n,W/2,326,26,'#23331a');
- txt(CHARS[i].d,W/2,350,15,'#5a5a3a',null,'center',600);
- txt(isOwned?(i===0?'Free':'Owned'):'Price: '+price(i).toLocaleString()+' coins',W/2,380,18,isOwned?'#2f7a3a':'#8a5a10');
+ txt(CHARS[i].d,W/2,345,15,'#5a5a3a',null,'center',600);
+ txt('Speed '+CHAR_SPEED[i]+'x',W/2,364,15,'#b3441f',null,'center',800);
+ txt(isOwned?(i===0?'Free':'Owned'):'Price: '+price(i).toLocaleString()+' coins',W/2,384,18,isOwned?'#2f7a3a':'#8a5a10');
  var label=isEq?'Equipped':(isOwned?'Equip':'Buy'),on=!isEq&&(isOwned||coins>=price(i));
  btn(100,394,160,46,label,on,22);
  for(var k=0;k<11;k++){var dx=W/2-100+k*20;
@@ -633,7 +626,7 @@ function drawShop(){
   g.beginPath();g.arc(dx,466,k===i?6.5:5,0,7);g.fill();g.stroke();
   if(equipped===k){g.fillStyle='#23331a';dot(dx,466,2)}}
  if(shopMsgT>0)txt(shopMsg,W/2,495,16,shopMsgOk?'#2f7a3a':'#c0391b');
- else txt('1 coin per level',W/2,495,14,'#6a6a4a',null,'center',600);
+ else txt('1 coin per level, +10 every 25 levels',W/2,495,14,'#6a6a4a',null,'center',600);
 }
 function draw(){
  g.save();
@@ -642,8 +635,8 @@ function draw(){
  g.restore();
  hud();
  if(state==='play'){txt('LEVEL',W/2,36,14,'#fff','#23331a');txt(String(score),W/2,92,52,'#fff','#23331a')}
- pops.forEach(function(p){g.globalAlpha=Math.max(0,1-p.t/50);var y=135-p.t*.8;
-  coinIcon(W/2-44,y-8,9);txt('+1 coin',W/2+8,y,22,'#ffe27a','#23331a');g.globalAlpha=1});
+ pops.forEach(function(p){g.globalAlpha=Math.max(0,1-p.t/70);var y=p.y-p.t*.6;
+  coinIcon(W/2-p.dx,y-8,9);txt(p.txt,W/2+8,y,22,'#ffe27a','#23331a');g.globalAlpha=1});
  if(state==='play'&&banner>0){g.globalAlpha=Math.min(1,banner/20);
   txt('Stage '+stage,W/2,190,30,'#fff','#23331a');txt(STAGE_NAMES[stage-1],W/2,222,22,'#ffe27a','#23331a');g.globalAlpha=1}
  if(state==='ready'){
@@ -673,7 +666,6 @@ function loop(ts){
  while(acc>=16.67){update();acc-=16.67}
  draw();requestAnimationFrame(loop)}
 reset();requestAnimationFrame(loop);
-if(player){renderLB();fetchRemote()}else openLB();
 })();
 </script>
 </body>
