@@ -13,14 +13,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Baloo 2",system
  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
  display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box}
 h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
-#layout{display:flex;align-items:stretch;justify-content:center;gap:18px;width:min(100%,760px);flex:1;min-height:0}
-#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));flex:0 1 380px;min-height:0;position:relative}
-canvas{display:block;width:100%;height:auto;aspect-ratio:360/560;margin:0 auto;border-radius:14px;border:3px solid var(--ink);background:#9fd8f0;touch-action:manipulation;cursor:pointer;outline:none}
+#layout{display:grid;grid-template-columns:minmax(0,380px) minmax(250px,300px);align-items:stretch;justify-content:center;gap:18px;width:min(100%,760px);flex:1;min-height:0}
+#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));min-height:0;position:relative}
+canvas{display:block;box-sizing:border-box;width:100%;height:auto;aspect-ratio:360/560;margin:0 auto;border-radius:14px;border:3px solid var(--ink);background:#9fd8f0;touch-action:manipulation;cursor:pointer;outline:none}
 canvas:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 p{margin:0;font-size:.9rem;text-align:center}
 [hidden]{display:none!important}
 #wm{margin-top:auto;align-self:flex-start;font-size:.75rem;letter-spacing:.03em;opacity:.55;user-select:none}
-#lb{flex:0 1 300px;min-width:250px;min-height:0}
+#lb{min-width:250px;min-height:0}
 .card{background:#fffbe8;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;width:100%;height:100%;box-sizing:border-box;min-height:0}
 .top{display:flex;justify-content:space-between;align-items:center}
 .card h2{margin:0;font-size:1.3rem}
@@ -37,10 +37,15 @@ p{margin:0;font-size:.9rem;text-align:center}
 .profile-overlay{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,30,15,.6);box-sizing:border-box}
 #profile-card{width:min(100%,380px);height:auto;max-height:100%;overflow:auto}
 @media(max-width:720px){
- #layout{flex-direction:column;align-items:center;overflow-y:auto}
- #wrap{flex:0 0 auto;width:min(100%,380px,calc((100vh - 90px)*.643))}
- #lb{flex:0 0 auto;width:min(100%,380px);min-height:260px}
- #lbl{max-height:220px}
+ #layout{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:8px}
+ #wrap{width:min(100%,calc((100vh - 90px)*.643))}
+ #lb{min-width:0}
+ #lb .card{padding:6px;gap:5px}
+ #lb .top h2{font-size:clamp(.8rem,3vw,1.1rem)}
+ #lb .sub{font-size:clamp(.62rem,2.4vw,.78rem)}
+ #lbl li{padding:4px 3px;gap:3px;font-size:clamp(.62rem,2.5vw,.78rem)}
+ #lbl li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #lb button{padding:4px 6px;font-size:.72rem}
 }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
