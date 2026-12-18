@@ -13,15 +13,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Baloo 2",system
  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
  display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box}
 h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
-#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));flex:0 1 auto;min-height:0;position:relative}
+#layout{display:flex;align-items:stretch;justify-content:center;gap:18px;width:min(100%,760px);flex:1;min-height:0}
+#wrap{width:min(100%,380px,calc((100vh - 90px)*.643));flex:0 1 380px;min-height:0;position:relative}
 canvas{display:block;width:100%;height:auto;aspect-ratio:360/560;margin:0 auto;border-radius:14px;border:3px solid var(--ink);background:#9fd8f0;touch-action:manipulation;cursor:pointer;outline:none}
 canvas:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 p{margin:0;font-size:.9rem;text-align:center}
-/* Leaderboard / profile dialog (sits over the canvas) */
 [hidden]{display:none!important}
 #wm{margin-top:auto;align-self:flex-start;font-size:.75rem;letter-spacing:.03em;opacity:.55;user-select:none}
-.dlg{position:absolute;inset:0;display:flex;justify-content:center;padding:10px;background:rgba(20,30,15,.55);border-radius:14px;box-sizing:border-box}
-.card{background:#fffbe8;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;min-height:0}
+#lb{flex:0 1 300px;min-width:250px;min-height:0}
+.card{background:#fffbe8;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;width:100%;height:100%;box-sizing:border-box;min-height:0}
 .top{display:flex;justify-content:space-between;align-items:center}
 .card h2{margin:0;font-size:1.3rem}
 .sub{font-size:.8rem;color:#5a5a3a}
@@ -34,25 +34,42 @@ p{margin:0;font-size:.9rem;text-align:center}
 .card input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:2px solid var(--ink);border-radius:8px}
 .card button{font:inherit;font-weight:800;padding:6px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
 .err{color:#c0391b;font-size:.8rem;min-height:1em}
+.profile-overlay{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,30,15,.6);box-sizing:border-box}
+#profile-card{width:min(100%,380px);height:auto;max-height:100%;overflow:auto}
+@media(max-width:720px){
+ #layout{flex-direction:column;align-items:center;overflow-y:auto}
+ #wrap{flex:0 0 auto;width:min(100%,380px,calc((100vh - 90px)*.643))}
+ #lb{flex:0 0 auto;width:min(100%,380px);min-height:260px}
+ #lbl{max-height:220px}
+}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
 </head>
 <body>
 <h1>buwung tebang</h1>
-<div id="wrap"><canvas id="c" width="360" height="560" tabindex="0" aria-label="buwung tebang game. Press space or tap to flap."></canvas>
-<div id="lb" class="dlg" hidden role="dialog" aria-label="Leaderboard">
+<main id="layout">
+ <div id="wrap"><canvas id="c" width="360" height="560" tabindex="0" aria-label="buwung tebang game. Press space or tap to flap."></canvas></div>
+ <aside id="lb" aria-label="Leaderboard">
  <div class="card">
-  <div class="top"><h2>Leaderboard</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
+  <div class="top"><h2>Leaderboard</h2></div>
   <div id="lbsrc" class="sub"></div>
   <ul id="lbl"></ul>
   <div id="who" class="sub"></div>
+  <button id="profilebtn" type="button">Set your name</button>
+ </div>
+</aside>
+</main>
+<div id="profile" class="profile-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="profile-title">
+ <div id="profile-card" class="card">
+  <div class="top"><h2 id="profile-title">Welcome</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
+  <div id="profile-prompt" class="sub"></div>
   <form id="nmf"><label for="nm">Your name</label>
    <div class="row"><input id="nm" maxlength="14" autocomplete="nickname" placeholder="2 to 14 characters"><button type="submit">Save</button></div>
    <div id="err" class="err"></div></form>
   <div id="gwrap"><div id="gbtn"></div></div>
   <button id="gout" type="button" hidden>Sign out</button>
  </div>
-</div></div>
+</div>
 <p>Tap, click or press space to flap. Earn 1 coin per level, then visit the shop.</p>
 <div id="wm">courtesy of friiiiiik</div>
 <script>
@@ -82,7 +99,7 @@ try{player=JSON.parse(ls('paddyPlayer','null'))}catch(e){}
 if(!player||typeof player.name!=='string'||!player.name||!player.id)player=null;
 try{board=JSON.parse(ls('paddyBoard','[]'))}catch(e){}
 if(!Array.isArray(board))board=[];
-var dlg=document.getElementById('lb');
+var profile=document.getElementById('profile');
 function el(id){return document.getElementById(id)}
 function cleanName(s){return String(s==null?'':s).replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,14)}
 function myBest(){var b=0;if(player)board.forEach(function(e){if(e.id===player.id&&e.score>b)b=e.score});return b}
@@ -111,7 +128,7 @@ function fetchRemote(){
 function onGoogle(resp){
  try{var p=JSON.parse(decodeURIComponent(escape(atob(resp.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
   var n=cleanName(p.given_name||p.name)||'Player';
-  player={id:'g:'+p.sub,name:n,google:true,token:resp.credential};savePlayer();best=myBest();renderLB()}catch(e){}}
+  player={id:'g:'+p.sub,name:n,google:true,token:resp.credential};savePlayer();best=myBest();renderLB();if(dlgOpen)closeLB()}catch(e){}}
 function loadGoogle(){
  if(!CONFIG.GOOGLE_CLIENT_ID||gLoaded)return;gLoaded=true;
  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
@@ -119,7 +136,7 @@ function loadGoogle(){
   var b=el('gbtn');if(b&&!b.firstChild)google.accounts.id.renderButton(b,{theme:'outline',size:'medium',text:'signin_with'});
   if(player&&player.google&&!player.token)google.accounts.id.prompt()}catch(e){}};
  document.head.appendChild(s)}
-function signOut(){player=null;ss('paddyPlayer','null');best=0;
+function signOut(){player=null;ss('paddyPlayer','null');best=0;el('nm').value='';
  if(gReady){try{google.accounts.id.disableAutoSelect()}catch(e){}}renderLB()}
 function renderLB(){
  var list=el('lbl');while(list.firstChild)list.removeChild(list.firstChild);
@@ -132,12 +149,18 @@ function renderLB(){
  el('who').textContent=player?('Playing as '+player.name+(player.google?' (Google)':'')+' - your best: '+best):'Enter a name or sign in to start playing.';
  var gp=!!(player&&player.google);
  el('nmf').hidden=gp;el('gout').hidden=!gp;el('gwrap').hidden=!CONFIG.GOOGLE_CLIENT_ID||gp;
+ el('profilebtn').textContent=player?'Change profile':'Set your name';
+ el('profile-title').textContent=player?'Your profile':'Welcome to buwung tebang';
+ el('profile-prompt').textContent=player?(CONFIG.GOOGLE_CLIENT_ID?'Change your name or sign in with Google.':'Change your name.'):
+  (CONFIG.GOOGLE_CLIENT_ID?'Enter your name or sign in to start playing.':'Enter your name to start playing.');
+ el('lbx').hidden=!player;
 }
-function openLB(){dlgOpen=true;dlg.hidden=false;el('nm').value=player&&!player.google?player.name:'';el('err').textContent='';
+function openLB(){dlgOpen=true;profile.hidden=false;el('nm').value=player&&!player.google?player.name:'';el('err').textContent='';
  renderLB();fetchRemote();loadGoogle();
  if(!player)setTimeout(function(){try{el('nm').focus()}catch(e){}},0)}
-function closeLB(){dlgOpen=false;dlg.hidden=true;cv.focus()}
+function closeLB(){if(!player)return;dlgOpen=false;profile.hidden=true;cv.focus()}
 el('lbx').addEventListener('click',closeLB);
+el('profilebtn').addEventListener('click',openLB);
 el('gout').addEventListener('click',signOut);
 el('nmf').addEventListener('submit',function(e){e.preventDefault();
  if(setName(el('nm').value)){el('err').textContent='';renderLB();closeLB()}else el('err').textContent='Please use 2 to 14 characters.'});
@@ -622,7 +645,7 @@ function draw(){
   txt('buwung tebang',W/2,150,40,'#fff','#23331a');
   if(player)txt(player.name,W/2,190,20,'#ffe27a','#23331a');
   txt(player?'Tap to start':'Tap to set your name',W/2,360,player?28:24,'#fff','#23331a');
-  btn(10,508,66,42,'Shop',true,20);btn(82,508,66,42,'Ranks',true,18);
+  btn(10,508,66,42,'Shop',true,20);btn(82,508,66,42,'Player',true,17);
   btn(156,508,34,42,'<',startStage>1,22);btn(310,508,34,42,'>',startStage<maxStage,22);
   txt('Stage '+startStage,250,526,16,'#fff','#23331a');txt(STAGE_NAMES[startStage-1],250,543,12,'#fff','#23331a',null,600);
  }
@@ -645,6 +668,7 @@ function loop(ts){
  while(acc>=16.67){update();acc-=16.67}
  draw();requestAnimationFrame(loop)}
 reset();requestAnimationFrame(loop);
+if(player){renderLB();fetchRemote()}else openLB();
 })();
 </script>
 </body>
