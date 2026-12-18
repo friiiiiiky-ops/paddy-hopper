@@ -37,6 +37,12 @@ p{margin:0;font-size:.9rem;text-align:center}
 .card label{font-size:.8rem;font-weight:800}
 .card input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:2px solid var(--ink);border-radius:8px}
 .card button{font:inherit;font-weight:800;padding:6px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+.authform{display:flex;flex-direction:column;gap:6px}
+.authform input{box-sizing:border-box;width:100%}
+.auth-actions{display:flex;gap:6px}
+.auth-actions button{flex:1}
+.secondary{background:#65734d!important}
+.divider{text-align:center;font-size:.8rem;color:#5a5a3a}
 .err{color:#c0391b;font-size:.8rem;min-height:1em}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
@@ -45,14 +51,18 @@ p{margin:0;font-size:.9rem;text-align:center}
 <h1>buwung tebang</h1>
 <div id="game">
 <div id="wrap"><canvas id="c" width="360" height="560" tabindex="0" aria-label="buwung tebang game. Press space or tap to flap."></canvas>
-<div id="lb" class="dlg" hidden role="dialog" aria-label="Who is playing?">
+<div id="lb" class="dlg" hidden role="dialog" aria-label="Sign in to play">
  <div class="card">
-  <div class="top"><h2>Who is playing?</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
-  <div class="sub">Enter a name or sign in so your high score is recorded.</div>
-  <form id="nmf"><label for="nm">Your name</label>
-   <div class="row"><input id="nm" maxlength="14" autocomplete="nickname" placeholder="2 to 14 characters"><button type="submit">Save</button></div>
-   <div id="err" class="err"></div></form>
-  <div id="gwrap"><div id="gbtn"></div></div>
+  <div class="top"><h2>Sign in to play</h2><button id="lbx" type="button" aria-label="Close">X</button></div>
+  <div class="sub">Create an account with a username and password, or continue with Google.</div>
+  <form id="authf" class="authform">
+   <label for="username">Username</label><input id="username" maxlength="14" autocomplete="username" placeholder="3 to 14 letters, numbers or underscores" required>
+   <label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters" required>
+   <div class="auth-actions"><button id="signup" type="button" class="secondary">Create account</button><button type="submit">Sign in</button></div>
+   <div id="err" class="err" aria-live="polite"></div>
+  </form>
+  <div class="divider">or</div>
+  <button id="gbtn" type="button">Continue with Google</button>
   <button id="gout" type="button" hidden>Sign out</button>
  </div>
 </div></div>
@@ -84,27 +94,68 @@ function saveAll(){ss('paddyCoins',coins);ss('paddyChar',equipped);ss('paddyMaxS
  var o=[];for(var i=1;i<11;i++)if(owned[i])o.push(i);ss('paddyOwned',JSON.stringify(o))}
 
 /* ---------- player + leaderboard ---------- */
-// Add your Supabase project URL and anon key to enable a shared online leaderboard.
-//  GOOGLE_CLIENT_ID: OAuth Web client ID from Google Cloud Console (enables "Sign in with Google")
-var CONFIG={GOOGLE_CLIENT_ID:'',SUPABASE_URL:'https://ffkkvvynmyxhebctwgvb.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_heYhKupVfRPhV6WhJ8xjcg_T2NjMZIF'};
-var player=null,board=[],remote=null,lastRank=0,gLoaded=false,gReady=false,dlgOpen=false;
+// Username/password and Google sign-in are handled by Supabase Auth.
+var CONFIG={SUPABASE_URL:'https://ffkkvvynmyxhebctwgvb.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_heYhKupVfRPhV6WhJ8xjcg_T2NjMZIF'};
+var player=null,board=[],remote=null,lastRank=0,dlgOpen=false,authSession=null;
+try{authSession=JSON.parse(ls('paddyAuth','null'))}catch(e){}
 try{player=JSON.parse(ls('paddyPlayer','null'))}catch(e){}
-if(!player||typeof player.name!=='string'||!player.name||!player.id)player=null;
+if(!authSession||!authSession.access_token||!player||typeof player.name!=='string'||!player.name||!player.id){player=null;authSession=null}
 try{board=JSON.parse(ls('paddyBoard','[]'))}catch(e){}
 if(!Array.isArray(board))board=[];
 var dlg=document.getElementById('lb');
 function el(id){return document.getElementById(id)}
 function cleanName(s){return String(s==null?'':s).replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,14)}
-function newPlayerId(){try{return 'n:'+crypto.randomUUID()}catch(e){return 'n:'+Date.now().toString(36)+Math.random().toString(36).slice(2)}}
-if(player&&!player.google&&player.id.indexOf('n:')===0&&player.id.length<38){
- var oldId=player.id;player.id=newPlayerId();board.forEach(function(e){if(e.id===oldId)e.id=player.id});
- ss('paddyPlayer',JSON.stringify(player));ss('paddyBoard',JSON.stringify(board))
-}
 function myBest(){var b=0;if(player){board.concat(remote||[]).forEach(function(e){if(e.id===player.id&&e.score>b)b=e.score})}return b}
 best=myBest();
 function savePlayer(){ss('paddyPlayer',JSON.stringify({id:player.id,name:player.name,google:!!player.google}))}
-function setName(raw){var n=cleanName(raw);if(n.length<2)return false;
- player={id:player&&!player.google?player.id:newPlayerId(),name:n,google:false};savePlayer();best=myBest();return true}
+function saveSession(data){authSession={access_token:data.access_token,refresh_token:data.refresh_token,
+ expires_at:Date.now()+(Number(data.expires_in)||3600)*1000};ss('paddyAuth',JSON.stringify(authSession))}
+function authUrl(path){return CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/'+path}
+function authHeaders(token){return {'Content-Type':'application/json','apikey':CONFIG.SUPABASE_ANON_KEY,
+ 'Authorization':'Bearer '+(token||CONFIG.SUPABASE_ANON_KEY)}}
+function authRequest(path,body){return fetch(authUrl(path),{method:'POST',headers:authHeaders(),body:JSON.stringify(body)})
+ .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||'Authentication failed');return d})})}
+function validAuthToken(){
+ if(!authSession) return Promise.reject(new Error('Please sign in again to submit your score.'));
+ if(authSession.expires_at>Date.now()+60000)return Promise.resolve(authSession.access_token);
+ if(!authSession.refresh_token)return Promise.reject(new Error('Your sign-in expired. Please sign in again.'));
+ return authRequest('token?grant_type=refresh_token',{refresh_token:authSession.refresh_token}).then(function(data){
+  saveSession(data);return authSession.access_token
+ })
+}
+function activateUser(user,provider){
+ if(!user||!user.id)throw new Error('Could not read the signed-in account.');
+ var meta=user.user_metadata||{},username=meta.username||meta.preferred_username||meta.full_name||meta.name||'Player';
+ var name=cleanName(username);if(name.length<2)name='Player';
+ player={id:'u:'+user.id,name:name,google:provider==='google'};
+ savePlayer();best=myBest();renderLB();if(dlgOpen)closeLB()
+}
+function submitAuth(create){
+ var username=el('username').value.trim(),password=el('password').value;
+ if(!/^[a-zA-Z0-9_]{3,14}$/.test(username)){el('err').textContent='Use 3 to 14 letters, numbers or underscores for your username.';return}
+ if(password.length<8){el('err').textContent='Your password must be at least 8 characters.';return}
+ var email=username.toLowerCase()+'@accounts.paddyhopper.invalid';
+ el('err').textContent=create?'Creating account...':'Signing in...';
+ var request=create?authRequest('signup',{email:email,password:password,data:{username:username}}):
+  authRequest('token?grant_type=password',{email:email,password:password});
+ request.then(function(data){
+  if(!data.access_token||!data.user)throw new Error('Account created, but Supabase did not return a session. Disable email confirmation in Supabase Auth settings and try again.');
+  saveSession(data);activateUser(data.user,'password');el('password').value='';el('err').textContent=''
+ }).catch(function(e){el('err').textContent=e.message||'Sign-in failed.'})
+}
+function handleGoogleReturn(){
+ var params=new URLSearchParams(location.hash.slice(1)),access=params.get('access_token');
+ if(!access)return Promise.resolve(false);
+ history.replaceState(null,'',location.pathname+location.search);
+ authSession={access_token:access,refresh_token:params.get('refresh_token')||'',expires_at:Date.now()+(Number(params.get('expires_in'))||3600)*1000};
+ return fetch(authUrl('user'),{headers:authHeaders(access)}).then(function(r){
+  if(!r.ok)throw new Error('Google sign-in could not be verified. Please try again.');
+  return r.json()
+ }).then(function(user){saveSession({access_token:access,refresh_token:authSession.refresh_token,
+  expires_in:Math.max(1,Math.floor((authSession.expires_at-Date.now())/1000))});
+  activateUser(user,'google');return true
+ }).catch(function(e){authSession=null;ss('paddyAuth','null');el('err').textContent=e.message;return false})
+}
 function recordScore(s){
  if(!player||s<=0){lastRank=0;return}
  var e=null;board.forEach(function(x){if(x.id===player.id)e=x});
@@ -116,12 +167,12 @@ function recordScore(s){
  lastRank=0;board.forEach(function(x,i){if(x.id===player.id)lastRank=i+1});
  renderLB();
  if(improved&&CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY&&typeof fetch==='function'){
-  try{fetch(CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/scores?on_conflict=player_id',{method:'POST',
+  validAuthToken().then(function(token){return fetch(CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/scores?on_conflict=player_id',{method:'POST',
    headers:{'Content-Type':'application/json','apikey':CONFIG.SUPABASE_ANON_KEY,
-    'Authorization':'Bearer '+CONFIG.SUPABASE_ANON_KEY,'Prefer':'resolution=merge-duplicates,return=minimal'},
-   body:JSON.stringify({player_id:player.id,name:player.name,score:s})}).then(function(r){
+    'Authorization':'Bearer '+token,'Prefer':'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({player_id:player.id,name:player.name,score:s})})}).then(function(r){
     if(!r.ok)throw new Error('Score upload failed: '+r.status);fetchRemote()
-   }).catch(function(){remote=null;renderLB()})}catch(e){remote=null;renderLB()}}
+   }).catch(function(){remote=null;renderLB();el('lbsrc').textContent='Score upload failed; please sign in again.'})}
 }
 function fetchRemote(){
  if(!CONFIG.SUPABASE_URL||!CONFIG.SUPABASE_ANON_KEY||typeof fetch!=='function')return;
@@ -130,19 +181,7 @@ function fetchRemote(){
   .then(function(r){if(!r.ok)throw new Error('Leaderboard request failed: '+r.status);return r.json()})
   .then(function(d){if(Array.isArray(d)){remote=d.map(function(e){return{id:String(e.player_id||''),name:cleanName(e.name),score:Math.max(0,Math.floor(+e.score||0))}});
    best=myBest();renderLB()}}).catch(function(){remote=null;renderLB()})}catch(e){remote=null;renderLB()}}
-function onGoogle(resp){
- try{var p=JSON.parse(decodeURIComponent(escape(atob(resp.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
-  var n=cleanName(p.given_name||p.name)||'Player';
-  player={id:'g:'+p.sub,name:n,google:true,token:resp.credential};savePlayer();best=myBest();renderLB();if(dlgOpen)closeLB()}catch(e){}}
-function loadGoogle(){
- if(!CONFIG.GOOGLE_CLIENT_ID||gLoaded)return;gLoaded=true;
- var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
- s.onload=function(){try{google.accounts.id.initialize({client_id:CONFIG.GOOGLE_CLIENT_ID,callback:onGoogle,auto_select:true});gReady=true;
-  var b=el('gbtn');if(b&&!b.firstChild)google.accounts.id.renderButton(b,{theme:'outline',size:'medium',text:'signin_with'});
-  if(player&&player.google&&!player.token)google.accounts.id.prompt()}catch(e){}};
- document.head.appendChild(s)}
-function signOut(){player=null;ss('paddyPlayer','null');best=0;
- if(gReady){try{google.accounts.id.disableAutoSelect()}catch(e){}}renderLB()}
+function signOut(){player=null;authSession=null;ss('paddyPlayer','null');ss('paddyAuth','null');best=0;renderLB()}
 function renderLB(){
  var list=el('lbl');while(list.firstChild)list.removeChild(list.firstChild);
  var data=(remote||board).slice(0,10);
@@ -152,22 +191,24 @@ function renderLB(){
   var b=document.createElement('b');b.textContent=String(e.score);li.appendChild(a);li.appendChild(b);list.appendChild(li)});
  el('lbsrc').textContent=remote?'Global top scores':(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY?
   'Online leaderboard unavailable; showing this device':'Online leaderboard not configured; showing this device');
- el('who').textContent=player?('Playing as '+player.name+(player.google?' (Google)':'')+' - your best: '+best):'Enter a name or sign in to start playing.';
- var gp=!!(player&&player.google);
- el('nmf').hidden=gp;el('gout').hidden=!gp;el('gwrap').hidden=!CONFIG.GOOGLE_CLIENT_ID||gp;el('lbx').hidden=!player;
+ el('who').textContent=player?('Playing as '+player.name+(player.google?' (Google)':'')+' - your best: '+best):'Sign in or create an account to start playing.';
+ el('authf').hidden=!!player;el('gbtn').hidden=!!player;el('gout').hidden=!player;el('lbx').hidden=!player;
 }
-function openLB(){dlgOpen=true;dlg.hidden=false;el('nm').value=player&&!player.google?player.name:'';el('err').textContent='';
- renderLB();fetchRemote();loadGoogle();
- if(!player)setTimeout(function(){try{el('nm').focus()}catch(e){}},0)}
+function openLB(){dlgOpen=true;dlg.hidden=false;el('err').textContent='';renderLB();fetchRemote();
+ if(!player)setTimeout(function(){try{el('username').focus()}catch(e){}},0)}
 function closeLB(){if(!player)return;dlgOpen=false;dlg.hidden=true;cv.focus()}
 el('lbx').addEventListener('click',closeLB);
 el('chg').addEventListener('click',openLB);
 el('gout').addEventListener('click',signOut);
-el('nmf').addEventListener('submit',function(e){e.preventDefault();
- if(setName(el('nm').value)){el('err').textContent='';renderLB();closeLB()}else el('err').textContent='Please use 2 to 14 characters.'});
+el('authf').addEventListener('submit',function(e){e.preventDefault();submitAuth(false)});
+el('signup').addEventListener('click',function(){submitAuth(true)});
+el('gbtn').addEventListener('click',function(){
+ if(!CONFIG.SUPABASE_URL||!CONFIG.SUPABASE_ANON_KEY){el('err').textContent='Online sign-in is not configured.';return}
+ var redirect=encodeURIComponent(location.href.split('#')[0]);
+ location.href=authUrl('authorize?provider=google&redirect_to='+redirect)
+});
 // leaderboard is always visible in the side panel; ask who is playing on first open
-renderLB();fetchRemote();
-if(!player)openLB();
+handleGoogleReturn().then(function(){renderLB();fetchRemote();if(!player)openLB()});
 if(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY&&typeof setInterval==='function')setInterval(fetchRemote,30000);
 
 /* ---------- constants ---------- */

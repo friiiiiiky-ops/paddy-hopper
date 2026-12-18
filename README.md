@@ -1,13 +1,15 @@
 # buwung tebang
 
-## Enable the shared online leaderboard
+## Account sign-in and shared leaderboard
 
-The game uses Supabase's REST API for a shared top-scores table. Until configured, it continues to use scores stored in each browser.
+Players must create an account with a username and password or sign in with Google before playing and submitting scores. Username accounts do not use an email address: the game maps usernames to an internal, non-deliverable address for Supabase Auth.
 
-1. Create a Supabase project.
-2. In the Supabase SQL Editor, run the contents of [`supabase-setup.sql`](supabase-setup.sql).
-3. In the project's API settings, copy the Project URL and the `anon`/publishable key.
-4. In `index.html`, set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the `CONFIG` object. The anon/publishable key is intended for browser use. **Never put a `service_role` or secret key in this file.**
-5. Commit and push the updated `index.html` to `main`.
+To configure Supabase:
 
-The leaderboard refreshes every 30 seconds and also reloads after a score is submitted. Name-only scores are public and can be spoofed; the database validates names and score ranges and prevents a player's saved score from decreasing, but it cannot verify that a score was earned fairly.
+1. Run [`supabase-setup.sql`](supabase-setup.sql) in the Supabase SQL Editor. Row-level security lets anyone read scores, but only a signed-in user can submit or update a score for their own account.
+2. In **Authentication → Providers → Email**, enable email/password sign-in and disable email confirmations. This is required for username accounts to sign in immediately without email verification.
+3. In **Authentication → Providers → Google**, enable Google and configure its OAuth credentials.
+4. In **Authentication → URL Configuration**, set the site URL and add the game URL to the allowed redirect URLs for Google sign-in.
+5. In `index.html`, set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `CONFIG` to your project's URL and anon/publishable key. The anon/publishable key is intended for browser use. **Never put a `service_role` or secret key in this file.**
+
+The shared leaderboard refreshes every 30 seconds and after a score is submitted. The database prevents a player's saved score from decreasing, but it cannot verify that a score was earned fairly.
