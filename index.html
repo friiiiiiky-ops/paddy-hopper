@@ -86,7 +86,7 @@ function saveAll(){ss('paddyCoins',coins);ss('paddyChar',equipped);ss('paddyMaxS
 /* ---------- player + leaderboard ---------- */
 // Add your Supabase project URL and anon key to enable a shared online leaderboard.
 //  GOOGLE_CLIENT_ID: OAuth Web client ID from Google Cloud Console (enables "Sign in with Google")
-var CONFIG={GOOGLE_CLIENT_ID:'',SUPABASE_URL:'',SUPABASE_ANON_KEY:''};
+var CONFIG={GOOGLE_CLIENT_ID:'',SUPABASE_URL:'https://ffkkvvynmyxhebctwgvb.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_heYhKupVfRPhV6WhJ8xjcg_T2NjMZIF'};
 var player=null,board=[],remote=null,lastRank=0,gLoaded=false,gReady=false,dlgOpen=false;
 try{player=JSON.parse(ls('paddyPlayer','null'))}catch(e){}
 if(!player||typeof player.name!=='string'||!player.name||!player.id)player=null;
